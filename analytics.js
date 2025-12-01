@@ -535,7 +535,9 @@
   function trackExitLink(url) {
     const data = {
       url: url,
-      from_page: window.location.href
+      from_page: window.location.href,
+      visitor_id: getVisitorId(),
+      session_id: getSessionId()
     };
 
     const apiUrl = `${CONFIG.apiUrl}/analytics/${CONFIG.projectId}/exit-link`;

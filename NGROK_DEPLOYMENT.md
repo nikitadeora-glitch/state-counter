@@ -1,4 +1,4 @@
-# 🌐 Ngrok Live Deployment Guide
+# 🌐 Production Deployment Guide
 
 ## ✅ Current Setup
 
@@ -8,9 +8,15 @@
 - Free tier (India region)
 - Auto HTTPS enabled
 
+### Frontend (Vercel)
+**Status:** Ready to deploy
+- Build configured
+- Environment variables ready
+- CORS enabled
+
 ### Local Servers
 - **Backend:** http://127.0.0.1:8000
-- **Frontend:** http://localhost:3001
+- **Frontend:** http://localhost:3000
 
 ## 🚀 How to Use
 
@@ -105,11 +111,53 @@ Consider:
 | Different browser | ✅ New visitor tracked |
 | Incognito mode | ✅ New visitor tracked |
 
+## � Viercel Deployment Steps
+
+### 1. Push Frontend to GitHub
+```bash
+cd frontend
+git add .
+git commit -m "Ready for Vercel deployment"
+git push origin main
+```
+
+### 2. Deploy on Vercel
+1. Go to [vercel.com](https://vercel.com)
+2. Click "Add New Project"
+3. Import your frontend GitHub repository
+4. Configure:
+   - **Framework Preset:** Vite
+   - **Root Directory:** `./` (or `frontend` if deploying from root)
+   - **Build Command:** `npm run build`
+   - **Output Directory:** `dist`
+
+### 3. Add Environment Variable
+In Vercel project settings:
+- Go to **Settings → Environment Variables**
+- Add:
+  - **Name:** `VITE_API_URL`
+  - **Value:** `https://grover-transpersonal-arvilla.ngrok-free.dev/api`
+  - **Environment:** Production, Preview, Development (select all)
+
+### 4. Deploy!
+Click "Deploy" and wait for build to complete.
+
+### 5. Update Ngrok URL (When It Changes)
+1. Go to Vercel project settings
+2. Environment Variables → Edit `VITE_API_URL`
+3. Update with new ngrok URL
+4. Redeploy (Deployments → Click "..." → Redeploy)
+
 ## 📊 View Analytics
 
-### Dashboard
+### Dashboard (Local)
 ```
-http://localhost:3001
+http://localhost:3000
+```
+
+### Dashboard (Production)
+```
+https://your-app.vercel.app
 ```
 
 ### API Docs

@@ -1,22 +1,29 @@
 import { useState, useEffect } from 'react'
-import { trafficAPI } from '../../api/api'
+import { trafficAPI, pagesAPI } from '../../api/api'
 import { Filter, Download, ExternalLink, LogOut, Search } from 'lucide-react'
 
 function ExitLink({ projectId }) {
+  const [activeTab, setActiveTab] = useState('external')
   const [exitLinks, setExitLinks] = useState([])
+  const [exitPages, setExitPages] = useState([])
   const [loading, setLoading] = useState(true)
   const [selectedExit, setSelectedExit] = useState(null)
 
   useEffect(() => {
-    loadExitLinks()
+    loadExitData()
   }, [projectId])
 
-  const loadExitLinks = async () => {
+  const loadExitData = async () => {
     try {
-      const response = await trafficAPI.getExitLinks(projectId)
-      setExitLinks(response.data)
+      // Get external exit links (clicks to external URLs)
+      const linksResponse = await trafficAPI.getExitLinks(projectId)
+      setExitLinks(linksResponse.data)
+      
+      // Get internal exit pages (pages where users left the site)
+      const pagesResponse = await pagesAPI.getExitPages(projectId)
+      setExitPages(pagesResponse.data)
     } catch (error) {
-      console.error('Error loading exit links:', error)
+      console.error('Error loading exit data:', error)
     } finally {
       setLoading(false)
     }
@@ -189,21 +196,31 @@ function ExitLink({ projectId }) {
                 border: '2px solid #e2e8f0'
               }}>
                 <div style={{ fontSize: '13px', color: '#64748b', fontWeight: '600', marginBottom: '12px' }}>
-                  📊 Statistics
+                  📊 Click Details
                 </div>
                 <div style={{ display: 'grid', gap: '8px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #e2e8f0' }}>
-                    <span style={{ fontSize: '14px', color: '#64748b' }}>Total Clicks:</span>
+                    <span style={{ fontSize: '14px', color: '#64748b' }}>Clicked At:</span>
                     <span style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b' }}>
-                      {selectedExit.click_count || 0}
+                      {selectedExit.clicked_at ? `${formatDate(selectedExit.clicked_at)} ${formatTime(selectedExit.clicked_at)}` : 'Unknown'}
                     </span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0' }}>
-                    <span style={{ fontSize: '14px', color: '#64748b' }}>Last Clicked:</span>
-                    <span style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b' }}>
-                      {selectedExit.last_clicked ? formatDate(selectedExit.last_clicked) : 'Unknown'}
-                    </span>
-                  </div>
+                  {selectedExit.visitor_id && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #e2e8f0' }}>
+                      <span style={{ fontSize: '14px', color: '#64748b' }}>Visitor ID:</span>
+                      <span style={{ fontSize: '12px', fontWeight: '600', color: '#1e293b', fontFamily: 'monospace' }}>
+                        {selectedExit.visitor_id.substring(0, 16)}...
+                      </span>
+                    </div>
+                  )}
+                  {selectedExit.session_id && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0' }}>
+                      <span style={{ fontSize: '14px', color: '#64748b' }}>Session ID:</span>
+                      <span style={{ fontSize: '12px', fontWeight: '600', color: '#1e293b', fontFamily: 'monospace' }}>
+                        {selectedExit.session_id.substring(0, 16)}...
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -224,66 +241,51 @@ function ExitLink({ projectId }) {
       )}
 
       <div className="content">
-        {/* Filters and Export */}
-        <div style={{ display: 'flex', gap: '12px', marginBottom: '20px' }}>
-          <button 
-            style={{
-              padding: '10px 16px',
-              background: '#3b82f6',
-              color: 'white',
-              border: 'none',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              fontSize: '14px',
-              fontWeight: '600',
-              transition: 'background 0.2s'
-            }}
-            onMouseEnter={(e) => e.currentTarget.style.background = '#2563eb'}
-            onMouseLeave={(e) => e.currentTarget.style.background = '#3b82f6'}
-          >
-            <Filter size={16} />
-            Add Filter
-          </button>
-
-          <button 
-            style={{
-              padding: '10px 16px',
-              background: 'white',
-              color: '#3b82f6',
-              border: '2px solid #3b82f6',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              fontSize: '14px',
-              fontWeight: '600',
-              transition: 'all 0.2s'
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = '#3b82f6'
-              e.currentTarget.style.color = 'white'
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = 'white'
-              e.currentTarget.style.color = '#3b82f6'
-            }}
-          >
-            <Download size={16} />
-            Export
-          </button>
+        {/* Tabs */}
+        <div className="chart-container" style={{ padding: 0, marginBottom: '20px' }}>
+          <div style={{ display: 'flex', borderBottom: '2px solid #e2e8f0' }}>
+            <button
+              onClick={() => setActiveTab('external')}
+              style={{
+                padding: '16px 24px',
+                background: 'transparent',
+                border: 'none',
+                borderBottom: activeTab === 'external' ? '3px solid #dc2626' : '3px solid transparent',
+                color: activeTab === 'external' ? '#dc2626' : '#64748b',
+                fontWeight: activeTab === 'external' ? '600' : '500',
+                fontSize: '14px',
+                cursor: 'pointer',
+                transition: 'all 0.2s'
+              }}
+            >
+              🔗 External Links ({exitLinks.length})
+            </button>
+            <button
+              onClick={() => setActiveTab('pages')}
+              style={{
+                padding: '16px 24px',
+                background: 'transparent',
+                border: 'none',
+                borderBottom: activeTab === 'pages' ? '3px solid #dc2626' : '3px solid transparent',
+                color: activeTab === 'pages' ? '#dc2626' : '#64748b',
+                fontWeight: activeTab === 'pages' ? '600' : '500',
+                fontSize: '14px',
+                cursor: 'pointer',
+                transition: 'all 0.2s'
+              }}
+            >
+              📄 Exit Pages ({exitPages.length})
+            </button>
+          </div>
         </div>
 
-        {/* Exit Links Table */}
+        {/* Exit Links/Pages Table */}
         <div className="chart-container" style={{ padding: 0 }}>
           <div>
             {/* Table Header */}
             <div style={{
               display: 'grid',
-              gridTemplateColumns: '100px 120px 1fr 1fr',
+              gridTemplateColumns: activeTab === 'external' ? '100px 120px 1fr 1fr' : '100px 120px 1fr 120px',
               padding: '16px 24px',
               background: '#f8fafc',
               borderBottom: '2px solid #e2e8f0',
@@ -294,109 +296,163 @@ function ExitLink({ projectId }) {
             }}>
               <div>Date</div>
               <div>Time</div>
-              <div>Exit Link Clicked</div>
-              <div>Exit Page</div>
+              <div>{activeTab === 'external' ? 'Exit Link Clicked' : 'Exit Page URL'}</div>
+              <div>{activeTab === 'external' ? 'From Page' : 'Exits'}</div>
             </div>
 
-            {/* Table Rows */}
-            {exitLinks.length > 0 ? (
+            {/* Table Rows - External Links */}
+            {activeTab === 'external' && exitLinks.length > 0 ? (
               exitLinks.map((exit, idx) => (
                 <div 
                   key={idx}
+                  onClick={(e) => handleExitClick(e, exit)}
                   style={{
                     display: 'grid',
                     gridTemplateColumns: '100px 120px 1fr 1fr',
                     padding: '16px 24px',
                     borderBottom: idx < exitLinks.length - 1 ? '1px solid #e2e8f0' : 'none',
                     alignItems: 'center',
-                    transition: 'background 0.2s'
+                    transition: 'all 0.2s',
+                    cursor: 'pointer'
                   }}
-                  onMouseEnter={(e) => e.currentTarget.style.background = '#f8fafc'}
-                  onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = '#f8fafc'
+                    e.currentTarget.style.transform = 'translateX(4px)'
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = 'transparent'
+                    e.currentTarget.style.transform = 'translateX(0)'
+                  }}
                 >
                   {/* Date */}
                   <div style={{ fontSize: '14px', fontWeight: '500', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Search size={14} style={{ color: '#3b82f6' }} />
-                    {exit.last_clicked ? formatDate(exit.last_clicked) : 'Unknown'}
+                    <LogOut size={14} style={{ color: '#dc2626' }} />
+                    {exit.clicked_at ? formatDate(exit.clicked_at) : 'Unknown'}
                   </div>
 
                   {/* Time */}
-                  <div style={{ fontSize: '14px', color: '#64748b' }}>
-                    {exit.last_clicked ? formatTime(exit.last_clicked) : '--:--:--'}
+                  <div style={{ fontSize: '14px', color: '#64748b', fontWeight: '500' }}>
+                    {exit.clicked_at ? formatTime(exit.clicked_at) : '--:--:--'}
                   </div>
 
-                  {/* Exit Link - Clickable */}
-                  <div 
-                    onClick={(e) => handleExitClick(e, exit)}
-                    style={{
-                      cursor: 'pointer',
-                      padding: '8px',
-                      borderRadius: '6px',
-                      transition: 'all 0.2s'
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = '#fef2f2'
-                      e.currentTarget.style.transform = 'translateX(2px)'
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = 'transparent'
-                      e.currentTarget.style.transform = 'translateX(0)'
-                    }}
-                  >
-                    <a 
-                      href={exit.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      style={{ 
-                        fontSize: '14px', 
-                        color: '#dc2626',
-                        textDecoration: 'none',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap'
-                      }}
-                    >
+                  {/* Exit Link */}
+                  <div style={{
+                    fontSize: '14px',
+                    color: '#dc2626',
+                    fontWeight: '500',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    overflow: 'hidden'
+                  }}>
+                    <ExternalLink size={14} style={{ flexShrink: 0 }} />
+                    <span style={{
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap'
+                    }}>
                       {exit.url || 'Unknown'}
-                      <ExternalLink size={12} />
-                    </a>
+                    </span>
                   </div>
 
                   {/* Exit Page */}
-                  <div>
-                    <a 
-                      href={exit.from_page}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      style={{ 
-                        fontSize: '14px', 
-                        color: '#3b82f6',
-                        textDecoration: 'none',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap'
-                      }}
-                    >
-                      {exit.from_page || 'Unknown'}
-                      <ExternalLink size={12} />
-                    </a>
+                  <div style={{
+                    fontSize: '14px',
+                    color: '#3b82f6',
+                    fontWeight: '500',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap'
+                  }}>
+                    {exit.from_page || 'Unknown'}
                   </div>
                 </div>
               ))
-            ) : (
+            ) : activeTab === 'external' ? (
               <div style={{ padding: '60px 20px', textAlign: 'center', color: '#94a3b8' }}>
                 <LogOut size={48} style={{ margin: '0 auto 16px', opacity: 0.5 }} />
-                <p style={{ fontSize: '16px', fontWeight: '500' }}>No exit link data yet</p>
-                <p style={{ fontSize: '14px' }}>Start tracking visitors to see where they exit</p>
+                <p style={{ fontSize: '16px', fontWeight: '500' }}>No external exit links yet</p>
+                <p style={{ fontSize: '14px' }}>External link clicks will appear here</p>
               </div>
-            )}
+            ) : null}
+
+            {/* Table Rows - Exit Pages */}
+            {activeTab === 'pages' && exitPages.length > 0 ? (
+              exitPages.map((page, idx) => (
+                <div 
+                  key={idx}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '100px 120px 1fr 120px',
+                    padding: '16px 24px',
+                    borderBottom: idx < exitPages.length - 1 ? '1px solid #e2e8f0' : 'none',
+                    alignItems: 'center',
+                    transition: 'all 0.2s',
+                    cursor: 'pointer'
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = '#f8fafc'
+                    e.currentTarget.style.transform = 'translateX(4px)'
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = 'transparent'
+                    e.currentTarget.style.transform = 'translateX(0)'
+                  }}
+                >
+                  {/* Date - Using first visit date */}
+                  <div style={{ fontSize: '14px', fontWeight: '500', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <LogOut size={14} style={{ color: '#dc2626' }} />
+                    {page.visits && page.visits[0] ? formatDate(page.visits[0].visited_at) : 'Unknown'}
+                  </div>
+
+                  {/* Time */}
+                  <div style={{ fontSize: '14px', color: '#64748b', fontWeight: '500' }}>
+                    {page.visits && page.visits[0] ? formatTime(page.visits[0].visited_at) : '--:--:--'}
+                  </div>
+
+                  {/* Exit Page URL */}
+                  <div style={{
+                    fontSize: '14px',
+                    color: '#dc2626',
+                    fontWeight: '500',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    overflow: 'hidden'
+                  }}>
+                    <ExternalLink size={14} style={{ flexShrink: 0 }} />
+                    <span style={{
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap'
+                    }}>
+                      {page.page || 'Unknown'}
+                    </span>
+                  </div>
+
+                  {/* Exit Count */}
+                  <div style={{ textAlign: 'center' }}>
+                    <span style={{
+                      background: '#fef2f2',
+                      color: '#dc2626',
+                      padding: '4px 12px',
+                      borderRadius: '12px',
+                      fontSize: '13px',
+                      fontWeight: '700',
+                      border: '1px solid #fecaca'
+                    }}>
+                      {page.exits || 0} exits
+                    </span>
+                  </div>
+                </div>
+              ))
+            ) : activeTab === 'pages' ? (
+              <div style={{ padding: '60px 20px', textAlign: 'center', color: '#94a3b8' }}>
+                <LogOut size={48} style={{ margin: '0 auto 16px', opacity: 0.5 }} />
+                <p style={{ fontSize: '16px', fontWeight: '500' }}>No exit pages yet</p>
+                <p style={{ fontSize: '14px' }}>Pages where visitors leave will appear here</p>
+              </div>
+            ) : null}
           </div>
         </div>
       </div>
